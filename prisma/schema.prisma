@@ -1,0 +1,208 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+/////////////////////
+// MODELOS PRINCIPALES
+/////////////////////
+
+model User {
+  id        Int      @id @default(autoincrement())
+  name      String
+  email     String   @unique
+  password  String
+  role      Role     @default(CAJERO)
+  createdAt DateTime @default(now())
+
+  sales Sale[]
+  cashRegisters CashRegister[]
+}
+
+model Category {
+  id       Int       @id @default(autoincrement())
+  name     String    @unique
+
+  products Product[]
+}
+
+model Product {
+  id          Int       @id @default(autoincrement())
+  code        String    @unique
+  description String
+  price       Float
+  cost        Float?
+  stock       Int
+  categoryId  Int?
+  createdAt   DateTime  @default(now())
+
+  category Category? @relation(fields: [categoryId], references: [id])
+  saleItems SaleItem[]
+  movements StockMovement[]
+}
+
+model Client {
+  id        Int        @id @default(autoincrement())
+  name      String
+  dni       String?    @unique
+  phone     String?
+  email     String?
+  balance   Float      @default(0)
+  type      ClientType @default(CONSUMIDOR_FINAL)
+  createdAt DateTime   @default(now())
+
+  sales Sale[]
+}
+
+/////////////////////
+// VENTAS
+/////////////////////
+
+model Sale {
+  id          Int         @id @default(autoincrement())
+  number      String      @unique
+  clientId    Int?
+  userId      Int
+  cashId      Int?
+
+  subtotal    Float
+  discount    Float
+  surcharge   Float
+  total       Float
+
+  paymentType PaymentType
+  status      SaleStatus  @default(COMPLETED)
+  isExchange  Boolean?    @default(false)
+  createdAt   DateTime    @default(now())
+
+  client Client? @relation(fields: [clientId], references: [id])
+  user   User    @relation(fields: [userId], references: [id])
+  cash   CashRegister? @relation(fields: [cashId], references: [id])
+
+  items    SaleItem[]
+  payments Payment[]
+}
+
+model SaleItem {
+  id          Int      @id @default(autoincrement())
+  saleId      Int
+  productId   Int
+
+  code        String
+  description String
+  price       Float
+  qty         Int
+  subtotal    Float
+  isReturn    Boolean? @default(false)
+
+  sale    Sale    @relation(fields: [saleId], references: [id])
+  product Product @relation(fields: [productId], references: [id])
+}
+
+/////////////////////
+// PAGOS
+/////////////////////
+
+model Payment {
+  id        Int         @id @default(autoincrement())
+  saleId    Int
+  type      PaymentType
+  amount    Float
+  createdAt DateTime    @default(now())
+
+  sale Sale @relation(fields: [saleId], references: [id])
+}
+
+/////////////////////
+// STOCK
+/////////////////////
+
+model StockMovement {
+  id        Int          @id @default(autoincrement())
+  productId Int
+  type      MovementType
+  qty       Int
+  reason    String?
+  userId    Int?
+  createdAt DateTime     @default(now())
+
+  product Product @relation(fields: [productId], references: [id])
+}
+
+/////////////////////
+// CAJA
+/////////////////////
+
+model CashRegister {
+  id        Int        @id @default(autoincrement())
+  userId    Int
+  status    CashStatus @default(OPEN)
+  openedAt  DateTime   @default(now())
+  closedAt  DateTime?
+
+  user  User   @relation(fields: [userId], references: [id])
+  sales Sale[]
+}
+
+/////////////////////
+// CONFIGURACIÓN
+/////////////////////
+
+model Settings {
+  id           Int      @id @default(autoincrement())
+  businessName String
+  address      String?
+  phone        String?
+  cuit         String?
+  ivaCondition String?
+  headerText   String?
+  footerText   String?
+  logoUrl      String?
+  qrLink       String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+/////////////////////
+// ENUMS
+/////////////////////
+
+enum Role {
+  ADMIN
+  CAJERO
+  VENDEDOR
+}
+
+enum ClientType {
+  CONSUMIDOR_FINAL
+}
+
+enum PaymentType {
+  EFECTIVO
+  TARJETA
+  TRANSFERENCIA
+  MIXTO
+  CCA
+}
+
+enum SaleStatus {
+  PENDING
+  COMPLETED
+  CANCELLED
+}
+
+enum MovementType {
+  IN
+  OUT
+  ADJUST
+  RETURN
+}
+
+enum CashStatus {
+  OPEN
+  CLOSED
+}
